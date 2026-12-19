@@ -1,0 +1,48 @@
+
+name: Gate.io Futures Scanner
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+concurrency:
+  group: gateio-futures-scanner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run scanner
+        env:
+          INTERVAL: "4h"
+          CANDLE_LIMIT: "180"
+          TOP_N_VOLUME: "80"
+          MAX_WORKERS: "6"
+          OUTPUT_DIR: "output"
+        run: python main.py
+
+      - name: Upload scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateio-scan-results-${{ github.run_number }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
